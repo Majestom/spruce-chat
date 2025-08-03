@@ -247,14 +247,6 @@ function App() {
                     className="join-group-btn"
                     onClick={() => joinGroup(group.id)}
                     title="Join group"
-                    style={{
-                      backgroundColor: '#4CAF50',
-                      color: 'white',
-                      border: 'none',
-                      padding: '4px 8px',
-                      borderRadius: '4px',
-                      cursor: 'pointer'
-                    }}
                   >
                     Join
                   </button>

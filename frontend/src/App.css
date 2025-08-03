@@ -504,3 +504,67 @@ body {
   outline: none;
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.3);
 }
+
+/* Available Groups Section */
+.available-groups-list {
+  padding: 20px;
+  border-top: 1px solid #334155;
+}
+
+.available-groups-list h3 {
+  font-size: 18px;
+  font-weight: 700;
+  color: #f1f5f9;
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #334155;
+}
+
+.available-groups-list .group-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 6px 0;
+  padding: 14px 16px;
+  background: #334155;
+  border: 1px solid #475569;
+  border-radius: 10px;
+  transition: all 0.2s ease;
+}
+
+.available-groups-list .group-item:hover {
+  background: #475569;
+  border-color: #64748b;
+  transform: translateX(4px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.available-groups-list .group-name {
+  color: #e2e8f0;
+  font-size: 15px;
+  font-weight: 500;
+  flex: 1;
+}
+
+.join-group-btn {
+  padding: 6px 12px;
+  background: #16a34a;
+  border: none;
+  border-radius: 6px;
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 4px rgba(22, 163, 74, 0.3);
+}
+
+.join-group-btn:hover {
+  background: #15803d;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(22, 163, 74, 0.4);
+}
+
+.join-group-btn:active {
+  transform: translateY(0);
+}
