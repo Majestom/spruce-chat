@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useChatStore } from "./store";
 import { api } from "./api";
 import "./App.css";
@@ -14,7 +14,10 @@ function App() {
     setUsers,
     setMessages,
     selectGroup,
+    setCurrentUser,
   } = useChatStore();
+
+  const [newGroupName, setNewGroupName] = useState("");
 
   const loadData = useCallback(async () => {
     try {
@@ -51,30 +54,74 @@ function App() {
     }
   }, [selectedGroupId, loadMessages]);
 
+  const createGroup = async () => {
+    if (!newGroupName.trim()) return;
+
+    try {
+      await api.createGroup(newGroupName);
+      setNewGroupName("");
+      loadData();
+    } catch (error) {
+      console.error("Failed to create group:", error);
+    }
+  };
+
   const sendMessage = async (content: string) => {
     if (!selectedGroupId || !content.trim()) return;
 
     try {
       await api.sendMessage(selectedGroupId, currentUserId, content);
-      loadMessages(selectedGroupId); // Reload messages
+      loadMessages(selectedGroupId);
     } catch (error) {
       console.error("Failed to send message:", error);
     }
   };
 
+  const currentUser = users.find((u) => u.id === currentUserId);
+
   return (
     <div className="app">
       <div className="sidebar">
-        <h2>Groups</h2>
-        {groups.map((group) => (
-          <div
-            key={group.id}
-            className={`group ${selectedGroupId === group.id ? "active" : ""}`}
-            onClick={() => selectGroup(group.id)}
+        <div className="user-switcher">
+          <h3>Current User: {currentUser?.name}</h3>
+          <select
+            value={currentUserId}
+            onChange={(e) => setCurrentUser(e.target.value)}
           >
-            {group.name}
-          </div>
-        ))}
+            {users.map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="create-group">
+          <h3>Create Group</h3>
+          <input
+            type="text"
+            placeholder="Group name"
+            value={newGroupName}
+            onChange={(e) => setNewGroupName(e.target.value)}
+            onKeyPress={(e) => e.key === "Enter" && createGroup()}
+          />
+          <button onClick={createGroup}>Create</button>
+        </div>
+
+        <div className="groups-list">
+          <h3>Groups</h3>
+          {groups.map((group) => (
+            <div
+              key={group.id}
+              className={`group ${
+                selectedGroupId === group.id ? "active" : ""
+              }`}
+              onClick={() => selectGroup(group.id)}
+            >
+              {group.name}
+            </div>
+          ))}
+        </div>
       </div>
 
       <div className="chat">
