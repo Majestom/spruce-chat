@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { User, Group, Message } from "../../types/index.js";
+import type { User, Group, Message } from "./types";
 
 const API_BASE = "http://localhost:3001";
 
@@ -8,8 +8,8 @@ export const api = {
 
   getGroups: () => axios.get<Group[]>(`${API_BASE}/groups`),
 
-  createGroup: (name: string) =>
-    axios.post<Group>(`${API_BASE}/groups`, { name }),
+  createGroup: (name: string, creatorUserId: string) =>
+    axios.post<Group>(`${API_BASE}/groups`, { name, creatorUserId }),
 
   getMessages: (groupId: string) =>
     axios.get<Message[]>(`${API_BASE}/groups/${groupId}/messages`),
@@ -22,4 +22,10 @@ export const api = {
 
   deleteGroup: (groupId: string) =>
     axios.delete(`${API_BASE}/groups/${groupId}`),
+
+  joinGroup: (groupId: string, userId: string) =>
+    axios.post(`${API_BASE}/groups/${groupId}/join`, { userId }),
+
+  getGroupMembers: (groupId: string) =>
+    axios.get(`${API_BASE}/groups/${groupId}/members`),
 };

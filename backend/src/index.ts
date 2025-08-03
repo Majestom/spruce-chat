@@ -1,7 +1,6 @@
 import express from "express";
 import cors from "cors";
 import { z } from "zod";
-import { CreateGroupSchema } from "./types";
 import { db, initializeDatabase } from "./database";
 
 const app = express();
@@ -50,7 +49,12 @@ app.get("/groups", async (req, res) => {
 });
 
 app.post("/groups", async (req, res) => {
-  const result = CreateGroupSchema.safeParse(req.body);
+  const CreateGroupWithUserSchema = z.object({ 
+    name: z.string(),
+    creatorUserId: z.string()
+  });
+  
+  const result = CreateGroupWithUserSchema.safeParse(req.body);
 
   if (!result.success) {
     return res.status(400).json({ error: result.error });
@@ -63,6 +67,11 @@ app.post("/groups", async (req, res) => {
     await db.query(
       "INSERT INTO groups (id, name, created_at) VALUES ($1, $2, $3)",
       [id, result.data.name, createdAt]
+    );
+
+    await db.query(
+      "INSERT INTO user_groups (user_id, group_id, joined_at) VALUES ($1, $2, $3)",
+      [result.data.creatorUserId, id, createdAt]
     );
 
     res.json({
@@ -136,6 +145,81 @@ app.post("/groups/:groupId/messages", async (req, res) => {
   }
 });
 
+app.post("/groups/:groupId/join", async (req, res) => {
+  const { groupId } = req.params;
+  
+  const JoinGroupSchema = z.object({
+    userId: z.string(),
+  });
+
+  const result = JoinGroupSchema.safeParse(req.body);
+
+  if (!result.success) {
+    return res.status(400).json({ error: result.error });
+  }
+
+  try {
+    const groupCheck = await db.query("SELECT id FROM groups WHERE id = $1", [
+      groupId,
+    ]);
+
+    if (groupCheck.rows.length === 0) {
+      return res.status(404).json({ error: "Group not found" });
+    }
+
+    const existingMembership = await db.query(
+      "SELECT * FROM user_groups WHERE user_id = $1 AND group_id = $2",
+      [result.data.userId, groupId]
+    );
+
+    if (existingMembership.rows.length > 0) {
+      return res.status(400).json({ error: "User already a member of this group" });
+    }
+
+    const joinedAt = new Date();
+    await db.query(
+      "INSERT INTO user_groups (user_id, group_id, joined_at) VALUES ($1, $2, $3)",
+      [result.data.userId, groupId, joinedAt]
+    );
+
+    res.json({ 
+      message: "Successfully joined group",
+      userId: result.data.userId,
+      groupId,
+      joinedAt: joinedAt.toISOString()
+    });
+  } catch (error) {
+    console.error("Error joining group:", error);
+    res.status(500).json({ error: "Failed to join group" });
+  }
+});
+
+app.get("/groups/:groupId/members", async (req, res) => {
+  const { groupId } = req.params;
+
+  try {
+    const result = await db.query(
+      `SELECT u.id, u.name, ug.joined_at 
+       FROM users u 
+       JOIN user_groups ug ON u.id = ug.user_id 
+       WHERE ug.group_id = $1 
+       ORDER BY ug.joined_at`,
+      [groupId]
+    );
+
+    res.json(
+      result.rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        joinedAt: row.joined_at.toISOString(),
+      }))
+    );
+  } catch (error) {
+    console.error("Error fetching group members:", error);
+    res.status(500).json({ error: "Failed to fetch group members" });
+  }
+});
+
 app.delete("/groups/:groupId", async (req, res) => {
   const { groupId } = req.params;
 
@@ -149,7 +233,7 @@ app.delete("/groups/:groupId", async (req, res) => {
     }
 
     await db.query("DELETE FROM messages WHERE group_id = $1", [groupId]);
-
+    await db.query("DELETE FROM user_groups WHERE group_id = $1", [groupId]);
     await db.query("DELETE FROM groups WHERE id = $1", [groupId]);
 
     res.json({ message: "Group deleted successfully", groupId });

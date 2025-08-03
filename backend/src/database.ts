@@ -47,6 +47,15 @@ export const initializeDatabase = async () => {
       `);
 
       await db.query(`
+        CREATE TABLE IF NOT EXISTS user_groups (
+          user_id VARCHAR(50) REFERENCES users(id),
+          group_id VARCHAR(50) REFERENCES groups(id),
+          joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (user_id, group_id)
+        )
+      `);
+
+      await db.query(`
         INSERT INTO users (id, name) VALUES 
           ('1', 'Alice'),
           ('2', 'Bob'),

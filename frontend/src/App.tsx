@@ -10,16 +10,24 @@ function App() {
     messages,
     selectedGroupId,
     currentUserId,
+    userGroupMemberships,
+    isOffline,
     setGroups,
     setUsers,
     setMessages,
     selectGroup,
     setCurrentUser,
+    setUserGroupMemberships,
+    setIsOffline,
+    addPendingAction,
   } = useChatStore();
 
   const [newGroupName, setNewGroupName] = useState("");
+  const [showAvailableGroups, setShowAvailableGroups] = useState(false);
 
   const loadData = useCallback(async () => {
+    if (isOffline) return;
+    
     try {
       const [usersRes, groupsRes] = await Promise.all([
         api.getUsers(),
@@ -27,10 +35,22 @@ function App() {
       ]);
       setUsers(usersRes.data);
       setGroups(groupsRes.data);
+      
+      const memberships: Record<string, string[]> = {};
+      for (const group of groupsRes.data) {
+        try {
+          const membersRes = await api.getGroupMembers(group.id);
+          memberships[group.id] = membersRes.data.map((m: { id: string }) => m.id);
+        } catch (error) {
+          console.error(`Failed to load members for group ${group.id}:`, error);
+          memberships[group.id] = [];
+        }
+      }
+      setUserGroupMemberships(memberships);
     } catch (error) {
       console.error("Failed to load data:", error);
     }
-  }, [setUsers, setGroups]);
+  }, [setUsers, setGroups, setUserGroupMemberships, isOffline]);
 
   const loadMessages = useCallback(
     async (groupId: string) => {
@@ -58,7 +78,7 @@ function App() {
     if (!newGroupName.trim()) return;
 
     try {
-      await api.createGroup(newGroupName);
+      await api.createGroup(newGroupName, currentUserId);
       setNewGroupName("");
       loadData();
     } catch (error) {
@@ -102,14 +122,44 @@ function App() {
 
   const joinGroup = async (groupId: string) => {
     try {
-      console.log("Would join group:", groupId);
-      alert("Join group functionality - would add user to group membership");
+      if (isOffline) {
+        addPendingAction({
+          type: 'JOIN_GROUP',
+          payload: { groupId, userId: currentUserId }
+        });
+        
+        setUserGroupMemberships((prev) => ({
+          ...prev,
+          [groupId]: [...(prev[groupId] || []), currentUserId]
+        }));
+        
+        alert("Group join queued for when you're back online");
+        return;
+      }
+
+      await api.joinGroup(groupId, currentUserId);
+      
+      setUserGroupMemberships((prev) => ({
+        ...prev,
+        [groupId]: [...(prev[groupId] || []), currentUserId]
+      }));
+      
+      alert("Successfully joined group!");
     } catch (error) {
       console.error("Failed to join group:", error);
+      alert("Failed to join group. Please try again.");
     }
   };
 
   const currentUser = users.find((u) => u.id === currentUserId);
+  
+  const myGroups = groups.filter(group => 
+    userGroupMemberships[group.id]?.includes(currentUserId)
+  );
+  
+  const availableGroups = groups.filter(group => 
+    !userGroupMemberships[group.id]?.includes(currentUserId)
+  );
 
   return (
     <div className="app">
@@ -126,6 +176,19 @@ function App() {
               </option>
             ))}
           </select>
+          <button 
+            onClick={() => setIsOffline(!isOffline)}
+            style={{ 
+              marginLeft: '10px', 
+              backgroundColor: isOffline ? '#ff6b6b' : '#51cf66',
+              color: 'white',
+              border: 'none',
+              padding: '5px 10px',
+              borderRadius: '4px'
+            }}
+          >
+            {isOffline ? 'Offline' : 'Online'}
+          </button>
         </div>
         <div className="create-group">
           <h3>Create Group</h3>
@@ -134,7 +197,7 @@ function App() {
             placeholder="Group name"
             value={newGroupName}
             onChange={(e) => setNewGroupName(e.target.value)}
-            onKeyPress={(e) => e.key === "Enter" && createGroup()}
+            onKeyDown={(e) => e.key === "Enter" && createGroup()}
           />
           <button onClick={createGroup}>Create</button>
         </div>
@@ -142,8 +205,8 @@ function App() {
       <div className="main-content">
         <div className="sidebar">
           <div className="groups-list">
-            <h3>Groups</h3>
-            {groups.map((group) => (
+            <h3>My Groups</h3>
+            {myGroups.map((group) => (
               <div key={group.id} className="group-item">
                 <button
                   key={group.id}
@@ -167,6 +230,38 @@ function App() {
               </div>
             ))}
           </div>
+          
+          {availableGroups.length > 0 && (
+            <div className="available-groups-list">
+              <h3>Available Groups</h3>
+              <button 
+                onClick={() => setShowAvailableGroups(!showAvailableGroups)}
+                style={{ marginBottom: '10px' }}
+              >
+                {showAvailableGroups ? 'Hide' : 'Show'} Available Groups
+              </button>
+              {showAvailableGroups && availableGroups.map((group) => (
+                <div key={group.id} className="group-item">
+                  <span className="group-name">{group.name}</span>
+                  <button
+                    className="join-group-btn"
+                    onClick={() => joinGroup(group.id)}
+                    title="Join group"
+                    style={{
+                      backgroundColor: '#4CAF50',
+                      color: 'white',
+                      border: 'none',
+                      padding: '4px 8px',
+                      borderRadius: '4px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Join
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
         <div className="chat">
           {selectedGroupId ? (
