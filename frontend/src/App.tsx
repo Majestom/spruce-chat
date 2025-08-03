@@ -77,6 +77,38 @@ function App() {
     }
   };
 
+  const removeGroup = async (groupId: string) => {
+    if (
+      !window.confirm(
+        "Are you sure you want to remove this group? All messages will be deleted."
+      )
+    )
+      return;
+
+    try {
+      await api.deleteGroup(groupId);
+
+      if (selectedGroupId === groupId) {
+        selectGroup(null);
+        setMessages([]);
+      }
+
+      loadData();
+    } catch (error) {
+      console.error("Failed to remove group:", error);
+      alert("Failed to remove group. Please try again.");
+    }
+  };
+
+  const joinGroup = async (groupId: string) => {
+    try {
+      console.log("Would join group:", groupId);
+      alert("Join group functionality - would add user to group membership");
+    } catch (error) {
+      console.error("Failed to join group:", error);
+    }
+  };
+
   const currentUser = users.find((u) => u.id === currentUserId);
 
   return (
@@ -112,15 +144,27 @@ function App() {
           <div className="groups-list">
             <h3>Groups</h3>
             {groups.map((group) => (
-              <button
-                key={group.id}
-                className={`group ${
-                  selectedGroupId === group.id ? "active" : ""
-                }`}
-                onClick={() => selectGroup(group.id)}
-              >
-                {group.name}
-              </button>
+              <div key={group.id} className="group-item">
+                <button
+                  key={group.id}
+                  className={`group ${
+                    selectedGroupId === group.id ? "active" : ""
+                  }`}
+                  onClick={() => selectGroup(group.id)}
+                >
+                  {group.name}
+                </button>
+                <button
+                  className="remove-group-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removeGroup(group.id);
+                  }}
+                  title="Remove group"
+                >
+                  ×
+                </button>
+              </div>
             ))}
           </div>
         </div>

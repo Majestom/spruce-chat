@@ -136,6 +136,29 @@ app.post("/groups/:groupId/messages", async (req, res) => {
   }
 });
 
+app.delete("/groups/:groupId", async (req, res) => {
+  const { groupId } = req.params;
+
+  try {
+    const groupCheck = await db.query("SELECT id FROM groups WHERE id = $1", [
+      groupId,
+    ]);
+
+    if (groupCheck.rows.length === 0) {
+      return res.status(404).json({ error: "Group not found" });
+    }
+
+    await db.query("DELETE FROM messages WHERE group_id = $1", [groupId]);
+
+    await db.query("DELETE FROM groups WHERE id = $1", [groupId]);
+
+    res.json({ message: "Group deleted successfully", groupId });
+  } catch (error) {
+    console.error("Error deleting group:", error);
+    res.status(500).json({ error: "Failed to delete group" });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });

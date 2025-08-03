@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { User, Group, Message } from "../../types/index.js";
+import type { User, Group, Message } from "./types";
 
 interface ChatStore {
   users: User[];
@@ -11,7 +11,7 @@ interface ChatStore {
   setUsers: (users: User[]) => void;
   setGroups: (groups: Group[]) => void;
   setMessages: (messages: Message[]) => void;
-  selectGroup: (groupId: string) => void;
+  selectGroup: (groupId: string | null) => void;
   addMessage: (message: Message) => void;
   setCurrentUser: (userId: string) => void;
 }
