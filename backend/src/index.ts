@@ -1,34 +1,12 @@
 import express from "express";
 import { z } from "zod";
+import { Group, Message } from "../../types/index.js";
 
 const app = express();
 const PORT = 3001;
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-
-const UserSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-});
-
-const GroupSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  createdAt: z.string(),
-});
-
-const MessageSchema = z.object({
-  id: z.string(),
-  groupId: z.string(),
-  userId: z.string(),
-  content: z.string(),
-  createdAt: z.string(),
-});
-
-type User = z.infer<typeof UserSchema>;
-type Group = z.infer<typeof GroupSchema>;
-type Message = z.infer<typeof MessageSchema>;
 
 const users = [
   { id: "1", name: "Alice" },
