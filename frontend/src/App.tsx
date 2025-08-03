@@ -74,6 +74,13 @@ function App() {
     }
   }, [selectedGroupId, loadMessages]);
 
+  useEffect(() => {
+    if (selectedGroupId && userGroupMemberships[selectedGroupId] && !userGroupMemberships[selectedGroupId].includes(currentUserId)) {
+      selectGroup(null);
+      setMessages([]);
+    }
+  }, [currentUserId, selectedGroupId, userGroupMemberships, selectGroup, setMessages]);
+
   const createGroup = async () => {
     if (!newGroupName.trim()) return;
 
