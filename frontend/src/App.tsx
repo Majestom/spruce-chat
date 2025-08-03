@@ -130,8 +130,16 @@ function App() {
               <div className="messages">
                 {messages.map((message) => {
                   const user = users.find((u) => u.id === message.userId);
+                  const isCurrentUser = message.userId === currentUserId;
                   return (
-                    <div key={message.id} className="message">
+                    <div
+                      key={message.id}
+                      className={`message ${
+                        isCurrentUser
+                          ? "message-current-user"
+                          : "message-other-user"
+                      }`}
+                    >
                       <strong>{user?.name}: </strong>
                       {message.content}
                     </div>
