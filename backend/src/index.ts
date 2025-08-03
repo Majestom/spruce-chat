@@ -1,6 +1,7 @@
 import express from "express";
 import { z } from "zod";
-import { Group, Message } from "../../types/index.js";
+import { CreateGroupSchema } from "./types";
+import { db, initializeDatabase } from "./database";
 
 const app = express();
 const PORT = 3001;

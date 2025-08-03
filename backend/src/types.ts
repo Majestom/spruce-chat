@@ -19,6 +19,8 @@ export const MessageSchema = z.object({
   createdAt: z.string(),
 });
 
+export const CreateGroupSchema = z.object({ name: z.string() });
+
 export type User = z.infer<typeof UserSchema>;
 export type Group = z.infer<typeof GroupSchema>;
 export type Message = z.infer<typeof MessageSchema>;
