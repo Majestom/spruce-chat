@@ -1,10 +1,18 @@
 import express from "express";
+import cors from "cors";
 import { z } from "zod";
 import { CreateGroupSchema } from "./types";
 import { db, initializeDatabase } from "./database";
 
 const app = express();
 const PORT = 3001;
+
+app.use(
+  cors({
+    origin: "http://localhost:3000",
+    credentials: true,
+  })
+);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
