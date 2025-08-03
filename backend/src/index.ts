@@ -67,6 +67,38 @@ app.post("/groups", (req, res) => {
   res.json(group);
 });
 
+app.get("/groups/:groupId/messages", (req, res) => {
+  const { groupId } = req.params;
+  const groupMessages = messages.filter((msg) => msg.groupId === groupId);
+  res.json(groupMessages);
+});
+
+app.post("/groups/:groupId/messages", (req, res) => {
+  const { groupId } = req.params;
+
+  const CreateMessageSchema = z.object({
+    userId: z.string(),
+    content: z.string(),
+  });
+
+  const result = CreateMessageSchema.safeParse(req.body);
+
+  if (!result.success) {
+    return res.status(400).json({ error: result.error });
+  }
+
+  const message: Message = {
+    id: Date.now().toString(),
+    groupId,
+    userId: result.data.userId,
+    content: result.data.content,
+    createdAt: new Date().toISOString(),
+  };
+
+  messages.push(message);
+  res.json(message);
+});
+
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
