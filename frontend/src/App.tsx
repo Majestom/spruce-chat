@@ -81,7 +81,7 @@ function App() {
 
   return (
     <div className="app">
-      <div className="sidebar">
+      <div className="header">
         <div className="user-switcher">
           <h3>Current User: {currentUser?.name}</h3>
           <select
@@ -95,7 +95,6 @@ function App() {
             ))}
           </select>
         </div>
-
         <div className="create-group">
           <h3>Create Group</h3>
           <input
@@ -107,43 +106,45 @@ function App() {
           />
           <button onClick={createGroup}>Create</button>
         </div>
-
-        <div className="groups-list">
-          <h3>Groups</h3>
-          {groups.map((group) => (
-            <div
-              key={group.id}
-              className={`group ${
-                selectedGroupId === group.id ? "active" : ""
-              }`}
-              onClick={() => selectGroup(group.id)}
-            >
-              {group.name}
-            </div>
-          ))}
-        </div>
       </div>
+      <div className="main-content">
+        <div className="sidebar">
+          <div className="groups-list">
+            <h3>Groups</h3>
+            {groups.map((group) => (
+              <button
+                key={group.id}
+                className={`group ${
+                  selectedGroupId === group.id ? "active" : ""
+                }`}
+                onClick={() => selectGroup(group.id)}
+              >
+                {group.name}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="chat">
+          {selectedGroupId ? (
+            <>
+              <div className="messages">
+                {messages.map((message) => {
+                  const user = users.find((u) => u.id === message.userId);
+                  return (
+                    <div key={message.id} className="message">
+                      <strong>{user?.name}: </strong>
+                      {message.content}
+                    </div>
+                  );
+                })}
+              </div>
 
-      <div className="chat">
-        {selectedGroupId ? (
-          <>
-            <div className="messages">
-              {messages.map((message) => {
-                const user = users.find((u) => u.id === message.userId);
-                return (
-                  <div key={message.id} className="message">
-                    <strong>{user?.name}: </strong>
-                    {message.content}
-                  </div>
-                );
-              })}
-            </div>
-
-            <MessageInput onSend={sendMessage} />
-          </>
-        ) : (
-          <div className="no-group">Select a group to start chatting</div>
-        )}
+              <MessageInput onSend={sendMessage} />
+            </>
+          ) : (
+            <div className="no-group">Select a group to start chatting</div>
+          )}
+        </div>
       </div>
     </div>
   );
