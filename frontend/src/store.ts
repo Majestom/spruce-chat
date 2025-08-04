@@ -10,10 +10,14 @@ interface ChatStore {
   userGroupMemberships: Record<string, string[]>;
   isOffline: boolean;
   pendingActions: Array<{
+    id: string;
     type: string;
     payload: unknown;
     timestamp: number;
+    clientTimestamp: string;
   }>;
+  lastSyncTimestamp: string | null;
+  isSyncing: boolean;
 
   setUsers: (users: User[]) => void;
   setGroups: (groups: Group[]) => void;
@@ -25,6 +29,9 @@ interface ChatStore {
   setIsOffline: (offline: boolean) => void;
   addPendingAction: (action: { type: string; payload: unknown }) => void;
   clearPendingActions: () => void;
+  setLastSyncTimestamp: (timestamp: string | null) => void;
+  setIsSyncing: (syncing: boolean) => void;
+  processSyncResponse: (processedActions: Array<{id: string}>) => void;
 }
 
 export const useChatStore = create<ChatStore>((set) => ({
@@ -36,6 +43,8 @@ export const useChatStore = create<ChatStore>((set) => ({
   userGroupMemberships: {},
   isOffline: false,
   pendingActions: [],
+  lastSyncTimestamp: null,
+  isSyncing: false,
 
   setUsers: (users) => set({ users }),
   setGroups: (groups) => set({ groups }),
@@ -54,7 +63,20 @@ export const useChatStore = create<ChatStore>((set) => ({
   setIsOffline: (offline) => set({ isOffline: offline }),
   addPendingAction: (action) =>
     set((state) => ({
-      pendingActions: [...state.pendingActions, { ...action, timestamp: Date.now() }]
+      pendingActions: [...state.pendingActions, { 
+        ...action, 
+        id: `${Date.now()}-${Math.random()}`,
+        timestamp: Date.now(),
+        clientTimestamp: new Date().toISOString()
+      }]
     })),
   clearPendingActions: () => set({ pendingActions: [] }),
+  setLastSyncTimestamp: (timestamp) => set({ lastSyncTimestamp: timestamp }),
+  setIsSyncing: (syncing) => set({ isSyncing: syncing }),
+  processSyncResponse: (processedActions) =>
+    set((state) => ({
+      pendingActions: state.pendingActions.filter(
+        action => !processedActions.some(processed => processed.id === action.id)
+      )
+    })),
 }));

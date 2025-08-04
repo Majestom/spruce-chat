@@ -49,11 +49,11 @@ app.get("/groups", async (req, res) => {
 });
 
 app.post("/groups", async (req, res) => {
-  const CreateGroupWithUserSchema = z.object({ 
+  const CreateGroupWithUserSchema = z.object({
     name: z.string(),
-    creatorUserId: z.string()
+    creatorUserId: z.string(),
   });
-  
+
   const result = CreateGroupWithUserSchema.safeParse(req.body);
 
   if (!result.success) {
@@ -132,11 +132,22 @@ app.post("/groups/:groupId/messages", async (req, res) => {
   try {
     const id = result.data.messageId || Date.now().toString();
     const serverTimestamp = new Date();
-    const clientTimestamp = result.data.clientTimestamp ? new Date(result.data.clientTimestamp) : null;
+    const clientTimestamp = result.data.clientTimestamp
+      ? new Date(result.data.clientTimestamp)
+      : null;
 
     await db.query(
       "INSERT INTO messages (id, group_id, user_id, content, client_timestamp, server_timestamp, sync_status, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-      [id, groupId, result.data.userId, result.data.content, clientTimestamp, serverTimestamp, 'synced', serverTimestamp]
+      [
+        id,
+        groupId,
+        result.data.userId,
+        result.data.content,
+        clientTimestamp,
+        serverTimestamp,
+        "synced",
+        serverTimestamp,
+      ]
     );
 
     res.json({
@@ -147,7 +158,7 @@ app.post("/groups/:groupId/messages", async (req, res) => {
       createdAt: serverTimestamp.toISOString(),
       clientTimestamp: result.data.clientTimestamp,
       serverTimestamp: serverTimestamp.toISOString(),
-      syncStatus: 'synced',
+      syncStatus: "synced",
     });
   } catch (error) {
     console.error("Error creating message:", error);
@@ -157,7 +168,7 @@ app.post("/groups/:groupId/messages", async (req, res) => {
 
 app.post("/groups/:groupId/join", async (req, res) => {
   const { groupId } = req.params;
-  
+
   const JoinGroupSchema = z.object({
     userId: z.string(),
   });
@@ -183,7 +194,9 @@ app.post("/groups/:groupId/join", async (req, res) => {
     );
 
     if (existingMembership.rows.length > 0) {
-      return res.status(400).json({ error: "User already a member of this group" });
+      return res
+        .status(400)
+        .json({ error: "User already a member of this group" });
     }
 
     const joinedAt = new Date();
@@ -192,11 +205,11 @@ app.post("/groups/:groupId/join", async (req, res) => {
       [result.data.userId, groupId, joinedAt]
     );
 
-    res.json({ 
+    res.json({
       message: "Successfully joined group",
       userId: result.data.userId,
       groupId,
-      joinedAt: joinedAt.toISOString()
+      joinedAt: joinedAt.toISOString(),
     });
   } catch (error) {
     console.error("Error joining group:", error);
@@ -233,12 +246,14 @@ app.get("/groups/:groupId/members", async (req, res) => {
 app.post("/sync/upload", async (req, res) => {
   const UploadSyncSchema = z.object({
     userId: z.string(),
-    actions: z.array(z.object({
-      id: z.string(),
-      type: z.string(),
-      payload: z.any(),
-      clientTimestamp: z.string(),
-    }))
+    actions: z.array(
+      z.object({
+        id: z.string(),
+        type: z.string(),
+        payload: z.any(),
+        clientTimestamp: z.string(),
+      })
+    ),
   });
 
   const result = UploadSyncSchema.safeParse(req.body);
@@ -255,15 +270,25 @@ app.post("/sync/upload", async (req, res) => {
       try {
         let processedAction = null;
 
-        if (action.type === 'SEND_MESSAGE') {
-          const { messageId, groupId, userId, content, clientTimestamp } = action.payload;
-          
+        if (action.type === "SEND_MESSAGE") {
+          const { messageId, groupId, userId, content, clientTimestamp } =
+            action.payload;
+
           const serverTimestamp = new Date();
           const clientTime = new Date(clientTimestamp);
 
           await db.query(
             "INSERT INTO messages (id, group_id, user_id, content, client_timestamp, server_timestamp, sync_status, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING",
-            [messageId, groupId, userId, content, clientTime, serverTimestamp, 'synced', serverTimestamp]
+            [
+              messageId,
+              groupId,
+              userId,
+              content,
+              clientTime,
+              serverTimestamp,
+              "synced",
+              serverTimestamp,
+            ]
           );
 
           processedAction = {
@@ -272,10 +297,10 @@ app.post("/sync/upload", async (req, res) => {
             result: {
               messageId,
               serverTimestamp: serverTimestamp.toISOString(),
-              syncStatus: 'synced'
-            }
+              syncStatus: "synced",
+            },
           };
-        } else if (action.type === 'JOIN_GROUP') {
+        } else if (action.type === "JOIN_GROUP") {
           const { groupId, userId } = action.payload;
           const joinedAt = new Date();
 
@@ -290,8 +315,8 @@ app.post("/sync/upload", async (req, res) => {
             result: {
               groupId,
               userId,
-              joinedAt: joinedAt.toISOString()
-            }
+              joinedAt: joinedAt.toISOString(),
+            },
           };
         }
 
@@ -310,11 +335,100 @@ app.post("/sync/upload", async (req, res) => {
     res.json({
       processedActions,
       failedActions,
-      serverTimestamp: new Date().toISOString()
+      serverTimestamp: new Date().toISOString(),
     });
   } catch (error) {
     console.error("Error processing sync upload:", error);
     res.status(500).json({ error: "Failed to process sync upload" });
+  }
+});
+
+app.post("/sync/download", async (req, res) => {
+  const DownloadSyncSchema = z.object({
+    userId: z.string(),
+    lastSyncTimestamp: z.string().optional(),
+    groupIds: z.array(z.string()).optional(),
+  });
+
+  const result = DownloadSyncSchema.safeParse(req.body);
+
+  if (!result.success) {
+    return res.status(400).json({ error: result.error });
+  }
+
+  try {
+    const { userId, lastSyncTimestamp, groupIds } = result.data;
+    const syncTime = lastSyncTimestamp
+      ? new Date(lastSyncTimestamp)
+      : new Date(0);
+
+    const userGroupsQuery =
+      groupIds && groupIds.length > 0
+        ? await db.query(
+            "SELECT group_id FROM user_groups WHERE user_id = $1 AND group_id = ANY($2)",
+            [userId, groupIds]
+          )
+        : await db.query(
+            "SELECT group_id FROM user_groups WHERE user_id = $1",
+            [userId]
+          );
+
+    const memberGroupIds = userGroupsQuery.rows.map((row) => row.group_id);
+
+    if (memberGroupIds.length === 0) {
+      return res.json({
+        messages: [],
+        groupChanges: [],
+        serverTimestamp: new Date().toISOString(),
+      });
+    }
+
+    const messagesQuery = await db.query(
+      `SELECT * FROM messages 
+       WHERE group_id = ANY($1) 
+       AND server_timestamp > $2 
+       ORDER BY server_timestamp ASC`,
+      [memberGroupIds, syncTime]
+    );
+
+    const messages = messagesQuery.rows.map((row) => ({
+      id: row.id,
+      groupId: row.group_id,
+      userId: row.user_id,
+      content: row.content,
+      createdAt: row.created_at.toISOString(),
+      clientTimestamp: row.client_timestamp?.toISOString(),
+      serverTimestamp: row.server_timestamp?.toISOString(),
+      syncStatus: row.sync_status,
+      localSequence: row.local_sequence,
+    }));
+
+    const groupChangesQuery = await db.query(
+      `SELECT ug.*, g.name as group_name 
+       FROM user_groups ug
+       JOIN groups g ON ug.group_id = g.id
+       WHERE ug.group_id = ANY($1) 
+       AND ug.joined_at > $2
+       ORDER BY ug.joined_at ASC`,
+      [memberGroupIds, syncTime]
+    );
+
+    const groupChanges = groupChangesQuery.rows.map((row) => ({
+      type: "USER_JOINED_GROUP",
+      groupId: row.group_id,
+      groupName: row.group_name,
+      userId: row.user_id,
+      timestamp: row.joined_at.toISOString(),
+    }));
+
+    res.json({
+      messages,
+      groupChanges,
+      serverTimestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("Error processing sync download:", error);
+    res.status(500).json({ error: "Failed to process sync download" });
   }
 });
 

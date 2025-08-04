@@ -30,4 +30,10 @@ export const api = {
 
   getGroupMembers: (groupId: string) =>
     axios.get(`${API_BASE}/groups/${groupId}/members`),
+
+  syncUpload: (userId: string, actions: Array<{id: string, type: string, payload: unknown, clientTimestamp: string}>) =>
+    axios.post(`${API_BASE}/sync/upload`, { userId, actions }),
+
+  syncDownload: (userId: string, lastSyncTimestamp?: string, groupIds?: string[]) =>
+    axios.post(`${API_BASE}/sync/download`, { userId, lastSyncTimestamp, groupIds }),
 };
