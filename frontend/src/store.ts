@@ -17,7 +17,7 @@ interface ChatStore {
 
   setUsers: (users: User[]) => void;
   setGroups: (groups: Group[]) => void;
-  setMessages: (messages: Message[]) => void;
+  setMessages: (messages: Message[] | ((prev: Message[]) => Message[])) => void;
   selectGroup: (groupId: string | null) => void;
   addMessage: (message: Message) => void;
   setCurrentUser: (userId: string) => void;
@@ -39,7 +39,10 @@ export const useChatStore = create<ChatStore>((set) => ({
 
   setUsers: (users) => set({ users }),
   setGroups: (groups) => set({ groups }),
-  setMessages: (messages) => set({ messages }),
+  setMessages: (messages) => 
+    set((state) => ({
+      messages: typeof messages === 'function' ? messages(state.messages) : messages
+    })),
   selectGroup: (groupId) => set({ selectedGroupId: groupId }),
   addMessage: (message) =>
     set((state) => ({ messages: [...state.messages, message] })),

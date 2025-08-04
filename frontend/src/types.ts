@@ -15,4 +15,8 @@ export interface Message {
   userId: string;
   content: string;
   createdAt: string;
+  clientTimestamp?: string;
+  serverTimestamp?: string;
+  syncStatus?: 'pending' | 'synced' | 'failed';
+  localSequence?: number;
 }

@@ -14,10 +14,12 @@ export const api = {
   getMessages: (groupId: string) =>
     axios.get<Message[]>(`${API_BASE}/groups/${groupId}/messages`),
 
-  sendMessage: (groupId: string, userId: string, content: string) =>
+  sendMessage: (groupId: string, userId: string, content: string, messageId?: string, clientTimestamp?: string) =>
     axios.post<Message>(`${API_BASE}/groups/${groupId}/messages`, {
       userId,
       content,
+      messageId,
+      clientTimestamp,
     }),
 
   deleteGroup: (groupId: string) =>

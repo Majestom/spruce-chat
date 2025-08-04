@@ -90,7 +90,7 @@ app.get("/groups/:groupId/messages", async (req, res) => {
 
   try {
     const result = await db.query(
-      "SELECT * FROM messages WHERE group_id = $1 ORDER BY created_at",
+      "SELECT * FROM messages WHERE group_id = $1 ORDER BY server_timestamp",
       [groupId]
     );
 
@@ -101,6 +101,10 @@ app.get("/groups/:groupId/messages", async (req, res) => {
         userId: row.user_id,
         content: row.content,
         createdAt: row.created_at.toISOString(),
+        clientTimestamp: row.client_timestamp?.toISOString(),
+        serverTimestamp: row.server_timestamp?.toISOString(),
+        syncStatus: row.sync_status,
+        localSequence: row.local_sequence,
       }))
     );
   } catch (error) {
@@ -115,6 +119,8 @@ app.post("/groups/:groupId/messages", async (req, res) => {
   const CreateMessageSchema = z.object({
     userId: z.string(),
     content: z.string(),
+    messageId: z.string().optional(),
+    clientTimestamp: z.string().optional(),
   });
 
   const result = CreateMessageSchema.safeParse(req.body);
@@ -124,12 +130,13 @@ app.post("/groups/:groupId/messages", async (req, res) => {
   }
 
   try {
-    const id = Date.now().toString();
-    const createdAt = new Date();
+    const id = result.data.messageId || Date.now().toString();
+    const serverTimestamp = new Date();
+    const clientTimestamp = result.data.clientTimestamp ? new Date(result.data.clientTimestamp) : null;
 
     await db.query(
-      "INSERT INTO messages (id, group_id, user_id, content, created_at) VALUES ($1, $2, $3, $4, $5)",
-      [id, groupId, result.data.userId, result.data.content, createdAt]
+      "INSERT INTO messages (id, group_id, user_id, content, client_timestamp, server_timestamp, sync_status, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+      [id, groupId, result.data.userId, result.data.content, clientTimestamp, serverTimestamp, 'synced', serverTimestamp]
     );
 
     res.json({
@@ -137,7 +144,10 @@ app.post("/groups/:groupId/messages", async (req, res) => {
       groupId,
       userId: result.data.userId,
       content: result.data.content,
-      createdAt: createdAt.toISOString(),
+      createdAt: serverTimestamp.toISOString(),
+      clientTimestamp: result.data.clientTimestamp,
+      serverTimestamp: serverTimestamp.toISOString(),
+      syncStatus: 'synced',
     });
   } catch (error) {
     console.error("Error creating message:", error);
@@ -217,6 +227,94 @@ app.get("/groups/:groupId/members", async (req, res) => {
   } catch (error) {
     console.error("Error fetching group members:", error);
     res.status(500).json({ error: "Failed to fetch group members" });
+  }
+});
+
+app.post("/sync/upload", async (req, res) => {
+  const UploadSyncSchema = z.object({
+    userId: z.string(),
+    actions: z.array(z.object({
+      id: z.string(),
+      type: z.string(),
+      payload: z.any(),
+      clientTimestamp: z.string(),
+    }))
+  });
+
+  const result = UploadSyncSchema.safeParse(req.body);
+
+  if (!result.success) {
+    return res.status(400).json({ error: result.error });
+  }
+
+  const processedActions = [];
+  const failedActions = [];
+
+  try {
+    for (const action of result.data.actions) {
+      try {
+        let processedAction = null;
+
+        if (action.type === 'SEND_MESSAGE') {
+          const { messageId, groupId, userId, content, clientTimestamp } = action.payload;
+          
+          const serverTimestamp = new Date();
+          const clientTime = new Date(clientTimestamp);
+
+          await db.query(
+            "INSERT INTO messages (id, group_id, user_id, content, client_timestamp, server_timestamp, sync_status, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING",
+            [messageId, groupId, userId, content, clientTime, serverTimestamp, 'synced', serverTimestamp]
+          );
+
+          processedAction = {
+            id: action.id,
+            type: action.type,
+            result: {
+              messageId,
+              serverTimestamp: serverTimestamp.toISOString(),
+              syncStatus: 'synced'
+            }
+          };
+        } else if (action.type === 'JOIN_GROUP') {
+          const { groupId, userId } = action.payload;
+          const joinedAt = new Date();
+
+          await db.query(
+            "INSERT INTO user_groups (user_id, group_id, joined_at) VALUES ($1, $2, $3) ON CONFLICT (user_id, group_id) DO NOTHING",
+            [userId, groupId, joinedAt]
+          );
+
+          processedAction = {
+            id: action.id,
+            type: action.type,
+            result: {
+              groupId,
+              userId,
+              joinedAt: joinedAt.toISOString()
+            }
+          };
+        }
+
+        if (processedAction) {
+          processedActions.push(processedAction);
+        }
+      } catch (actionError) {
+        console.error(`Failed to process action ${action.id}:`, actionError);
+        failedActions.push({
+          id: action.id,
+          error: `Failed to process ${action.type}`,
+        });
+      }
+    }
+
+    res.json({
+      processedActions,
+      failedActions,
+      serverTimestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error("Error processing sync upload:", error);
+    res.status(500).json({ error: "Failed to process sync upload" });
   }
 });
 

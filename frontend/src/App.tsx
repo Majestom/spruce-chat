@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
+import { v4 as uuidv4 } from "uuid";
 import { useChatStore } from "./store";
 import { api } from "./api";
 import "./App.css";
@@ -96,11 +97,55 @@ function App() {
   const sendMessage = async (content: string) => {
     if (!selectedGroupId || !content.trim()) return;
 
+    const messageId = uuidv4();
+    const clientTimestamp = new Date().toISOString();
+    
+    const optimisticMessage = {
+      id: messageId,
+      groupId: selectedGroupId,
+      userId: currentUserId,
+      content: content.trim(),
+      createdAt: clientTimestamp,
+      clientTimestamp,
+      syncStatus: 'pending' as const
+    };
+
+    setMessages(prevMessages => [...prevMessages, optimisticMessage]);
+
+    if (isOffline) {
+      addPendingAction({
+        type: 'SEND_MESSAGE',
+        payload: {
+          messageId,
+          groupId: selectedGroupId,
+          userId: currentUserId,
+          content: content.trim(),
+          clientTimestamp
+        }
+      });
+      return;
+    }
+
     try {
-      await api.sendMessage(selectedGroupId, currentUserId, content);
-      loadMessages(selectedGroupId);
+      await api.sendMessage(selectedGroupId, currentUserId, content, messageId, clientTimestamp);
+      
+      setMessages(prevMessages => 
+        prevMessages.map(msg => 
+          msg.id === messageId 
+            ? { ...msg, syncStatus: 'synced' as const }
+            : msg
+        )
+      );
     } catch (error) {
       console.error("Failed to send message:", error);
+      
+      setMessages(prevMessages => 
+        prevMessages.map(msg => 
+          msg.id === messageId 
+            ? { ...msg, syncStatus: 'failed' as const }
+            : msg
+        )
+      );
     }
   };
 
@@ -278,8 +323,25 @@ function App() {
                           : "message-other-user"
                       }`}
                     >
-                      <strong>{user?.name}: </strong>
-                      {message.content}
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div>
+                          <strong>{user?.name}: </strong>
+                          {message.content}
+                        </div>
+                        {message.syncStatus && (
+                          <span 
+                            style={{ 
+                              fontSize: '12px', 
+                              opacity: 0.7,
+                              marginLeft: '8px'
+                            }}
+                          >
+                            {message.syncStatus === 'pending' && '⏳'}
+                            {message.syncStatus === 'synced' && '✓'}
+                            {message.syncStatus === 'failed' && '❌'}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
